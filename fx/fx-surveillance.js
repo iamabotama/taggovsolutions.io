@@ -13,6 +13,7 @@
  *   data-fx-avoid="h2,p"  CSS selector for content the effect should keep clear of
  *   data-fx-x="0.76" data-fx-y="0.58"  radar centre, as a fraction of the section
  *   data-fx-r="0.5"   radar radius, as a fraction of the section's longer side
+ *   data-fx-x-sm / data-fx-y-sm   radar centre on narrow screens (under 700px wide)
  * It does not run for visitors who ask for reduced motion, pauses when the section
  * is off screen or the tab is hidden, and stays blank on light backgrounds.
  */
@@ -34,6 +35,7 @@
   const GOLD = '190,144,66', GOLD_HI = '232,198,132', GRAY = '167,169,172', STEEL = '150,170,200', WHITE = '255,238,205';
   const MONO = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   const AVOID = 'h1,h2,h3,p,span,.btn,img,figure';
+  const MEDIA = 'img,picture,figure,video';
 
   function isDarkBackground(el) {
     for (; el && el !== document.documentElement; el = el.parentElement) {
@@ -56,22 +58,29 @@
     host.insertBefore(canvas, host.firstChild);
 
     const S = {
-      ctx, host, W: 0, H: 0, avoid: [],
+      ctx, host, W: 0, H: 0, avoid: [], media: [], vt: 0, vb: 0,
       opacity: num(host.dataset.fxOpacity, 1), density: num(host.dataset.fxDensity, 1),
       C: (rgb, a) => 'rgba(' + rgb + ',' + clamp(a * S.opacity) + ')',
       blocked: (x, y, pad = 0) => S.avoid.some(r => x > r.l - pad && x < r.r + pad && y > r.t - pad && y < r.b + pad),
-      blockedRect: (l, t, r, b) => S.avoid.some(a => l < a.r && r > a.l && t < a.b && b > a.t)
+      blockedRect: (l, t, r, b) => S.avoid.some(a => l < a.r && r > a.l && t < a.b && b > a.t),
+      // photos only: content the effect must never sit behind, since it would be invisible there
+      blockedMedia: (x, y, pad = 0) => S.media.some(r => x > r.l - pad && x < r.r + pad && y > r.t - pad && y < r.b + pad),
+      blockedRectMedia: (l, t, r, b) => S.media.some(a => l < a.r && r > a.l && t < a.b && b > a.t),
+      // the part of the section currently on screen (vt..vb, in section coordinates)
+      onScreen: (y, pad = 0) => y > S.vt + pad && y < S.vb - pad,
+      screenY: (m = 0) => { const t = S.vt + m, b = S.vb - m; return b > t ? rand(t, b) : rand(S.vt, S.vb); }
     };
     const fx = createEffect(S);
     let active = isDarkBackground(host), visible = false, raf = 0, last = 0;
 
-    function measureAvoid() {
+    function rects(sel) {
       const hr = host.getBoundingClientRect();
-      S.avoid = Array.prototype.map.call(host.querySelectorAll(host.dataset.fxAvoid || AVOID), el => {
+      return Array.prototype.map.call(host.querySelectorAll(sel), el => {
         const r = el.getBoundingClientRect();
         return { l: r.left - hr.left, t: r.top - hr.top, r: r.right - hr.left, b: r.bottom - hr.top };
       }).filter(r => r.r > r.l && r.b > r.t);
     }
+    function measureAvoid() { S.avoid = rects(host.dataset.fxAvoid || AVOID); S.media = rects(MEDIA); }
     function measure() {
       const r = host.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
       if (!r.width || !r.height) return;
@@ -85,10 +94,20 @@
       if (!visible || document.hidden || !active || (reduce && reduce.matches) || !S.W) { ctx.clearRect(0, 0, S.W, S.H); return; }
       const dt = Math.min(0.05, (t - (last || t)) / 1000);
       last = t;
+      const hr = host.getBoundingClientRect();
+      S.vt = clamp(topInset() - hr.top, 0, S.H); S.vb = clamp(window.innerHeight - hr.top, 0, S.H);
       fx.update(dt);
       ctx.clearRect(0, 0, S.W, S.H);
       fx.draw();
       raf = requestAnimationFrame(frame);
+    }
+    // a fixed or sticky site header covers the top of the screen; keep effects below it
+    let headerEl;
+    function topInset() {
+      if (headerEl === undefined) headerEl = document.querySelector('body > header, .site-header') || null;
+      if (!headerEl) return 0;
+      const pos = getComputedStyle(headerEl).position;
+      return pos === 'fixed' || pos === 'sticky' ? clamp(headerEl.getBoundingClientRect().bottom, 0, 200) : 0;
     }
     function start() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
 
@@ -107,24 +126,32 @@
     const SCAN = '200,215,235';
     const radar = { cx: 0, cy: 0, R: 0, ang: -Math.PI / 2, period: 9 };
     const fx = num(host.dataset.fxX, 0.76), fy = num(host.dataset.fxY, 0.58), fr = num(host.dataset.fxR, 0.5);
-    let contacts = [], pings = [], sonars = [], clock = 0, tSonar = 2.5, tContact = 0, seeded = false;
+    const fxs = num(host.dataset.fxXSm, fx), fys = num(host.dataset.fxYSm, fy);
+    let contacts = [], pings = [], sonars = [], tSonar = 2.5, tContact = 0;
     const norm = a => ((a % TAU) + TAU) % TAU;
 
-    function spawnContact(age) {
-      contacts.push({ rf: rand(0.2, 0.95), a: rand(0, TAU), va: rand(-0.02, 0.02), vr: rand(-0.005, 0.005),
-        age: age || 0, life: rand(25, 60), paint: 0,
-        label: Math.random() < 0.4 ? 'TRK-' + String(Math.floor(rand(1, 99))).padStart(2, '0') : null });
-    }
     const pos = c => [radar.cx + Math.cos(c.a) * c.rf * radar.R, radar.cy + Math.sin(c.a) * c.rf * radar.R];
+    const visible = c => { const [x, y] = pos(c); return x > 8 && x < S.W - 8 && S.onScreen(y, 16) && !S.blockedMedia(x, y, 12); };
+
+    // A contact is hidden until the sweep passes over it, then it blips and fades,
+    // like an old sonar scope. New contacts are only placed where the viewer can see them.
+    function spawnContact() {
+      for (let i = 0; i < 30; i++) {
+        const c = { rf: rand(0.15, 0.97), a: rand(0, TAU), va: rand(-0.015, 0.015), vr: rand(-0.004, 0.004),
+          age: 0, life: rand(20, 45), paint: 0, seen: false,
+          label: Math.random() < 0.4 ? 'TRK-' + String(Math.floor(rand(1, 99))).padStart(2, '0') : null };
+        if (visible(c)) { contacts.push(c); return; }
+      }
+    }
 
     function layout() {
-      radar.cx = S.W * fx; radar.cy = S.H * fy;
+      const narrow = S.W < 700;
+      radar.cx = S.W * (narrow ? fxs : fx); radar.cy = S.H * (narrow ? fys : fy);
       radar.R = Math.min(Math.max(S.W, S.H) * fr, 860);
-      if (!seeded) { seeded = true; for (let i = 0; i < 5; i++) spawnContact(rand(2, 20)); }
+      contacts = []; pings = []; sonars = [];
     }
 
     function update(dt) {
-      clock += dt;
       const prev = radar.ang, step = TAU / radar.period * dt;
       radar.ang += step;
       for (const c of contacts) {
@@ -133,20 +160,22 @@
         if (norm(c.a - prev) < step) {
           c.paint = 1;
           const [x, y] = pos(c);
-          if (x > 0 && x < S.W && y > 0 && y < S.H && !S.blocked(x, y, 30)) pings.push({ x, y, t: 0, max: rand(24, 46) });
+          if (!S.blockedMedia(x, y, 8)) pings.push({ x, y, t: 0, max: c.seen ? rand(22, 40) : rand(40, 60), first: !c.seen });
+          c.seen = true;
         }
       }
-      contacts = contacts.filter(c => c.age < c.life && c.rf > 0.1 && c.rf < 1.02);
+      // drop contacts that died, drifted off the scope, or scrolled away unseen
+      contacts = contacts.filter(c => c.age < c.life && c.rf > 0.1 && c.rf < 1.02 && (c.paint > 0.05 || visible(c)));
       tContact -= dt;
-      if (tContact <= 0 && contacts.length < Math.round(6 * S.density)) { spawnContact(); tContact = rand(1.5, 4); }
+      if (tContact <= 0 && contacts.length < Math.round(7 * S.density)) { spawnContact(); tContact = rand(1, 3); }
       for (const p of pings) p.t += dt / 1.7;
       pings = pings.filter(p => p.t < 1);
       tSonar -= dt * S.density;
       if (tSonar <= 0) {
         tSonar = rand(6, 12);
-        for (let i = 0; i < 8; i++) {
-          const x = rand(S.W * 0.05, S.W * 0.95), y = rand(S.H * 0.1, S.H * 0.9);
-          if (!S.blocked(x, y, 60)) { sonars.push({ x, y, t: 0, max: rand(180, 300) }); break; }
+        for (let i = 0; i < 12; i++) {
+          const x = rand(S.W * 0.05, S.W * 0.95), y = S.screenY(60);
+          if (!S.blocked(x, y, 40) && !S.blockedMedia(x, y, 80)) { sonars.push({ x, y, t: 0, max: rand(160, 280) }); break; }
         }
       }
       for (const s of sonars) s.t += dt;
@@ -192,7 +221,7 @@
       drawRadar();
       ctx.lineWidth = 1;
       for (const p of pings) {
-        const r = easeOut(p.t) * p.max, a = 0.26 * Math.pow(1 - p.t, 2);
+        const r = easeOut(p.t) * p.max, a = (p.first ? 0.34 : 0.24) * Math.pow(1 - p.t, 2);
         ctx.strokeStyle = S.C(GOLD, a); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.stroke();
         ctx.strokeStyle = S.C(GOLD, a * 0.5); ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.55, 0, TAU); ctx.stroke();
       }
@@ -206,20 +235,15 @@
       }
       ctx.font = MONO; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       for (const c of contacts) {
-        const a = clamp(Math.min(c.age / 2, (c.life - c.age) / 2)) * (0.07 + 0.6 * c.paint);
+        const a = clamp((c.life - c.age) / 2) * 0.75 * c.paint;
         if (a < 0.01) continue;
         const [x, y] = pos(c);
-        ctx.fillStyle = S.C(GOLD, 0.14 * a); ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill();
-        ctx.fillStyle = S.C(GOLD_HI, a); ctx.fillRect(x - 1, y - 1, 2, 2);
+        ctx.fillStyle = S.C(GOLD, 0.16 * a); ctx.beginPath(); ctx.arc(x, y, 5.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = S.C(GOLD_HI, a); ctx.beginPath(); ctx.arc(x, y, 1.6, 0, TAU); ctx.fill();
         if (c.label && c.paint > 0.15 && !S.blockedRect(x + 4, y - 14, x + 60, y)) {
           ctx.fillStyle = S.C(GRAY, 0.38 * a); ctx.fillText(c.label, x + 8, y - 7);
         }
       }
-      const y = ((clock / 11) % 1) * (S.H + 140) - 70;
-      const g = ctx.createLinearGradient(0, y - 70, 0, y);
-      g.addColorStop(0, S.C(STEEL, 0)); g.addColorStop(1, S.C(STEEL, 0.03));
-      ctx.fillStyle = g; ctx.fillRect(0, y - 70, S.W, 70);
-      ctx.fillStyle = S.C(SCAN, 0.07); ctx.fillRect(0, Math.round(y), S.W, 1);
     }
     return { layout, update, draw };
   }

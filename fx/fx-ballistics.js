@@ -33,6 +33,7 @@
   const GOLD = '190,144,66', GOLD_HI = '232,198,132', GRAY = '167,169,172', STEEL = '150,170,200', WHITE = '255,238,205';
   const MONO = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   const AVOID = 'h1,h2,h3,p,span,.btn,img,figure';
+  const MEDIA = 'img,picture,figure,video';
 
   function isDarkBackground(el) {
     for (; el && el !== document.documentElement; el = el.parentElement) {
@@ -55,22 +56,29 @@
     host.insertBefore(canvas, host.firstChild);
 
     const S = {
-      ctx, host, W: 0, H: 0, avoid: [],
+      ctx, host, W: 0, H: 0, avoid: [], media: [], vt: 0, vb: 0,
       opacity: num(host.dataset.fxOpacity, 1), density: num(host.dataset.fxDensity, 1),
       C: (rgb, a) => 'rgba(' + rgb + ',' + clamp(a * S.opacity) + ')',
       blocked: (x, y, pad = 0) => S.avoid.some(r => x > r.l - pad && x < r.r + pad && y > r.t - pad && y < r.b + pad),
-      blockedRect: (l, t, r, b) => S.avoid.some(a => l < a.r && r > a.l && t < a.b && b > a.t)
+      blockedRect: (l, t, r, b) => S.avoid.some(a => l < a.r && r > a.l && t < a.b && b > a.t),
+      // photos only: content the effect must never sit behind, since it would be invisible there
+      blockedMedia: (x, y, pad = 0) => S.media.some(r => x > r.l - pad && x < r.r + pad && y > r.t - pad && y < r.b + pad),
+      blockedRectMedia: (l, t, r, b) => S.media.some(a => l < a.r && r > a.l && t < a.b && b > a.t),
+      // the part of the section currently on screen (vt..vb, in section coordinates)
+      onScreen: (y, pad = 0) => y > S.vt + pad && y < S.vb - pad,
+      screenY: (m = 0) => { const t = S.vt + m, b = S.vb - m; return b > t ? rand(t, b) : rand(S.vt, S.vb); }
     };
     const fx = createEffect(S);
     let active = isDarkBackground(host), visible = false, raf = 0, last = 0;
 
-    function measureAvoid() {
+    function rects(sel) {
       const hr = host.getBoundingClientRect();
-      S.avoid = Array.prototype.map.call(host.querySelectorAll(host.dataset.fxAvoid || AVOID), el => {
+      return Array.prototype.map.call(host.querySelectorAll(sel), el => {
         const r = el.getBoundingClientRect();
         return { l: r.left - hr.left, t: r.top - hr.top, r: r.right - hr.left, b: r.bottom - hr.top };
       }).filter(r => r.r > r.l && r.b > r.t);
     }
+    function measureAvoid() { S.avoid = rects(host.dataset.fxAvoid || AVOID); S.media = rects(MEDIA); }
     function measure() {
       const r = host.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
       if (!r.width || !r.height) return;
@@ -84,10 +92,20 @@
       if (!visible || document.hidden || !active || (reduce && reduce.matches) || !S.W) { ctx.clearRect(0, 0, S.W, S.H); return; }
       const dt = Math.min(0.05, (t - (last || t)) / 1000);
       last = t;
+      const hr = host.getBoundingClientRect();
+      S.vt = clamp(topInset() - hr.top, 0, S.H); S.vb = clamp(window.innerHeight - hr.top, 0, S.H);
       fx.update(dt);
       ctx.clearRect(0, 0, S.W, S.H);
       fx.draw();
       raf = requestAnimationFrame(frame);
+    }
+    // a fixed or sticky site header covers the top of the screen; keep effects below it
+    let headerEl;
+    function topInset() {
+      if (headerEl === undefined) headerEl = document.querySelector('body > header, .site-header') || null;
+      if (!headerEl) return 0;
+      const pos = getComputedStyle(headerEl).position;
+      return pos === 'fixed' || pos === 'sticky' ? clamp(headerEl.getBoundingClientRect().bottom, 0, 200) : 0;
     }
     function start() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
 
@@ -111,21 +129,26 @@
     function spawnTracer() {
       const fromLeft = Math.random() < 0.6;
       const ang = rand(-0.2, 0.2) + (fromLeft ? 0 : Math.PI);
-      tracers.push({ x0: fromLeft ? -10 : S.W + 10, y0: rand(S.H * 0.08, S.H * 0.92),
+      tracers.push({ x0: fromLeft ? -10 : S.W + 10, y0: S.screenY((S.vb - S.vt) * 0.08),
         dx: Math.cos(ang), dy: Math.sin(ang), len: Math.hypot(S.W, S.H) + 60,
         head: 0, speed: rand(1500, 2500), trail: rand(140, 280), bright: rand(0.55, 1), done: false, fade: 0 });
     }
     function spawnReticle() {
       if (reticles.length >= 2) return;
-      for (let i = 0; i < 24; i++) {
-        const x = rand(S.W * 0.04, S.W * 0.92), y = rand(S.H * 0.08, S.H * 0.88);
-        // keep the reticle, brackets and readout clear of text and photos
-        if (S.blockedRect(x - 55, y - 55, x + 150, y + 55)) continue;
-        if (reticles.some(r => Math.hypot(r.x - x, r.y - y) < 220)) continue;
-        const hold = rand(2.4, 3.8);
-        reticles.push({ x, y, r: rand(18, 28), t: 0, holdEnd: 1.4 + hold, total: 2.3 + hold,
-          range: Math.round(rand(180, 1480)), az: rand(0, 360), type: Math.random() < 0.5 ? 0 : 1, shown: '0000' });
-        return;
+      // Always on screen. First choice: clear of all text and photos. On narrow layouts
+      // where text fills the width, fall back to sitting faintly behind text, never behind a photo.
+      for (let pass = 0; pass < 3; pass++) {
+        const box = pass < 2 ? 55 : 30;      // last resort: a smaller reticle in a tight gap
+        for (let i = 0; i < 24; i++) {
+          const x = rand(Math.min(60, S.W * 0.12), S.W - Math.min(60, S.W * 0.12)), y = S.screenY(box);
+          const clear = pass === 0 ? !S.blockedRect(x - box, y - box, x + box, y + box) : !S.blockedRectMedia(x - box, y - box, x + box, y + box);
+          if (!clear || reticles.some(r => Math.hypot(r.x - x, r.y - y) < 200)) continue;
+          const hold = rand(2.4, 3.8), r = pass < 2 ? rand(18, 28) : rand(12, 16);
+          const readout = x + 150 < S.W && !S.blockedRect(x + r * 1.4, y - r * 2.8, x + 150, y - r * 0.6);
+          reticles.push({ x, y, r, t: 0, holdEnd: 1.4 + hold, total: 2.3 + hold, readout,
+            range: Math.round(rand(180, 1480)), az: rand(0, 360), type: Math.random() < 0.5 ? 0 : 1, shown: '0000' });
+          return;
+        }
       }
     }
     function layout() { tracers = []; reticles = []; }
@@ -205,7 +228,7 @@
         ctx.moveTo(cx, cy - sy * s); ctx.lineTo(cx, cy); ctx.lineTo(cx - sx * s, cy);
       }
       ctx.stroke();
-      if (r.t > 0.9) {
+      if (r.readout && r.t > 0.9) {
         const ra = A * clamp((r.t - 0.9) / 0.3);
         ctx.font = MONO; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
         ctx.fillStyle = S.C(GOLD_HI, 0.45 * ra);

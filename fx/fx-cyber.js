@@ -32,6 +32,7 @@
   const GOLD = '190,144,66', GOLD_HI = '232,198,132', GRAY = '167,169,172', STEEL = '150,170,200', WHITE = '255,238,205';
   const MONO = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
   const AVOID = 'h1,h2,h3,p,span,.btn,img,figure';
+  const MEDIA = 'img,picture,figure,video';
 
   function isDarkBackground(el) {
     for (; el && el !== document.documentElement; el = el.parentElement) {
@@ -54,22 +55,29 @@
     host.insertBefore(canvas, host.firstChild);
 
     const S = {
-      ctx, host, W: 0, H: 0, avoid: [],
+      ctx, host, W: 0, H: 0, avoid: [], media: [], vt: 0, vb: 0,
       opacity: num(host.dataset.fxOpacity, 1), density: num(host.dataset.fxDensity, 1),
       C: (rgb, a) => 'rgba(' + rgb + ',' + clamp(a * S.opacity) + ')',
       blocked: (x, y, pad = 0) => S.avoid.some(r => x > r.l - pad && x < r.r + pad && y > r.t - pad && y < r.b + pad),
-      blockedRect: (l, t, r, b) => S.avoid.some(a => l < a.r && r > a.l && t < a.b && b > a.t)
+      blockedRect: (l, t, r, b) => S.avoid.some(a => l < a.r && r > a.l && t < a.b && b > a.t),
+      // photos only: content the effect must never sit behind, since it would be invisible there
+      blockedMedia: (x, y, pad = 0) => S.media.some(r => x > r.l - pad && x < r.r + pad && y > r.t - pad && y < r.b + pad),
+      blockedRectMedia: (l, t, r, b) => S.media.some(a => l < a.r && r > a.l && t < a.b && b > a.t),
+      // the part of the section currently on screen (vt..vb, in section coordinates)
+      onScreen: (y, pad = 0) => y > S.vt + pad && y < S.vb - pad,
+      screenY: (m = 0) => { const t = S.vt + m, b = S.vb - m; return b > t ? rand(t, b) : rand(S.vt, S.vb); }
     };
     const fx = createEffect(S);
     let active = isDarkBackground(host), visible = false, raf = 0, last = 0;
 
-    function measureAvoid() {
+    function rects(sel) {
       const hr = host.getBoundingClientRect();
-      S.avoid = Array.prototype.map.call(host.querySelectorAll(host.dataset.fxAvoid || AVOID), el => {
+      return Array.prototype.map.call(host.querySelectorAll(sel), el => {
         const r = el.getBoundingClientRect();
         return { l: r.left - hr.left, t: r.top - hr.top, r: r.right - hr.left, b: r.bottom - hr.top };
       }).filter(r => r.r > r.l && r.b > r.t);
     }
+    function measureAvoid() { S.avoid = rects(host.dataset.fxAvoid || AVOID); S.media = rects(MEDIA); }
     function measure() {
       const r = host.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
       if (!r.width || !r.height) return;
@@ -83,10 +91,20 @@
       if (!visible || document.hidden || !active || (reduce && reduce.matches) || !S.W) { ctx.clearRect(0, 0, S.W, S.H); return; }
       const dt = Math.min(0.05, (t - (last || t)) / 1000);
       last = t;
+      const hr = host.getBoundingClientRect();
+      S.vt = clamp(topInset() - hr.top, 0, S.H); S.vb = clamp(window.innerHeight - hr.top, 0, S.H);
       fx.update(dt);
       ctx.clearRect(0, 0, S.W, S.H);
       fx.draw();
       raf = requestAnimationFrame(frame);
+    }
+    // a fixed or sticky site header covers the top of the screen; keep effects below it
+    let headerEl;
+    function topInset() {
+      if (headerEl === undefined) headerEl = document.querySelector('body > header, .site-header') || null;
+      if (!headerEl) return 0;
+      const pos = getComputedStyle(headerEl).position;
+      return pos === 'fixed' || pos === 'sticky' ? clamp(headerEl.getBoundingClientRect().bottom, 0, 200) : 0;
     }
     function start() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
 
@@ -169,7 +187,7 @@
     }
 
     function ambient() {
-      const r = Math.floor(rand(0, rows)), bytes = Math.floor(rand(1, 5));
+      const r = Math.min(rows - 1, Math.floor(S.screenY(4) / chH)), bytes = Math.floor(rand(1, 5));
       const c0 = Math.floor(rand(0, Math.max(1, cols - bytes * 3)));
       const bin = Math.random() < 0.25, life = rand(2.5, 5.5), peak = rand(0.07, 0.14);
       const n = bin ? bytes * 4 : bytes * 3 - 1;
@@ -229,9 +247,15 @@
       const rate = (1.2 + 2.2 * S.W * S.H / 1e6) * S.density;
       while (tAmb <= 0) { ambient(); tAmb += rand(0.5, 1.5) / rate; }
       tPk -= dt * S.density;
-      if (tPk <= 0 && edges.length && packets.length < 8) {
-        packets.push({ e: edges[Math.floor(Math.random() * edges.length)], dir: Math.random() < 0.5 ? 1 : -1, s: 0, v: rand(80, 150) });
+      if (tPk <= 0 && packets.length < 8) {
         tPk = rand(0.6, 1.5);
+        // only send packets toward a node the viewer can see
+        const seen = edges.filter(e => S.onScreen(nodes[e.a].y, 10) || S.onScreen(nodes[e.b].y, 10));
+        if (seen.length) {
+          const e = seen[Math.floor(Math.random() * seen.length)];
+          const toB = S.onScreen(nodes[e.b].y, 10) && (!S.onScreen(nodes[e.a].y, 10) || Math.random() < 0.5);
+          packets.push({ e, dir: toB ? 1 : -1, s: 0, v: rand(80, 150) });
+        }
       }
       for (const p of packets) p.s += p.v * dt;
       const arrived = packets.filter(p => p.s >= p.e.len);
@@ -240,9 +264,9 @@
         const n = nodes[p.dir > 0 ? p.e.b : p.e.a];
         n.pulse = 0;
         const roll = Math.random();
-        if (roll < 0.55) burst(n); else if (roll < 0.78) spawnHash(n);
+        if (S.onScreen(n.y, 10)) { if (roll < 0.55) burst(n); else if (roll < 0.78) spawnHash(n); }
         if (Math.random() < 0.4 && packets.length < 8) {
-          const nxt = n.edges.filter(e => e !== p.e);
+          const nxt = n.edges.filter(e => e !== p.e && S.onScreen(nodes[e.a === nodes.indexOf(n) ? e.b : e.a].y, 10));
           if (nxt.length) { const e = nxt[Math.floor(Math.random() * nxt.length)];
             packets.push({ e, dir: nodes[e.a] === n ? 1 : -1, s: 0, v: p.v }); }
         }
