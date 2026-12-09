@@ -305,6 +305,7 @@
     var counter = slideshow.querySelector("[data-slide-count]");
     var caption = slideshow.querySelector("[data-slide-caption]");
     var captions = [
+      "TEGEX Government Solutions · On post",
       "U.S. Capitol · Washington, D.C.",
       "Security operations · Monitoring",
       "Operations center · On shift"

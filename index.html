@@ -37,9 +37,12 @@
     // showDraftFieldStandards: false hides the field-standards section until
     // Travis confirms those claims. Draft content is also marked in the HTML.
     window.TEGEX_CONFIG = {
-      themeSwitcher: true,
-      defaultTheme: "mono", // "mono" or "brand"
-      showDraftFieldStandards: true
+      themeSwitcher: false,
+      defaultTheme: "brand", // "mono" or "brand"
+      showDraftFieldStandards: true,
+      // Animated section backgrounds (assets in fx/). false turns all of them off.
+      // To remove one effect, delete its data-fx attribute or its <script> tag.
+      backgroundEffects: true
     };
     (function () {
       var cfg = window.TEGEX_CONFIG;
@@ -146,7 +149,7 @@
 
   <main id="main">
 
-    <section class="hero" id="home" aria-labelledby="hero-title">
+    <section class="hero" id="home" aria-labelledby="hero-title" data-fx="surveillance" data-fx-x="0.04" data-fx-y="0.98" data-fx-r="0.5" data-fx-opacity="1.5">
       <div class="wrap hero__grid">
         <div class="hero__copy">
           <p class="eyebrow eyebrow--on-dark">TEGEX Government Solutions</p>
@@ -165,19 +168,25 @@
         <div class="hero__media" data-parallax>
           <div class="hero__frame" aria-hidden="true"></div>
           <div class="hero__slideshow" data-slideshow role="region" aria-roledescription="carousel" aria-label="TEGEX in action">
-            <div class="hero__slide is-active" data-slide role="group" aria-roledescription="slide" aria-label="1 of 3" aria-hidden="false">
+            <div class="hero__slide hero__slide--vehicle is-active" data-slide role="group" aria-roledescription="slide" aria-label="1 of 4" aria-hidden="false">
               <picture>
-                <source type="image/webp" srcset="assets/stock/capitol-senate-steps-AdobeStock_230599906-800.webp 800w, assets/stock/capitol-senate-steps-AdobeStock_230599906-1600.webp 1600w" sizes="(max-width: 900px) 100vw, (max-width: 1200px) 50vw, 700px">
-                <img src="assets/stock/capitol-senate-steps-AdobeStock_230599906-1600.jpg" alt="The U.S. Capitol and its Senate steps under a blue sky." width="1600" height="1065" fetchpriority="high" decoding="async">
+                <source type="image/webp" srcset="assets/photos/tegex-patrol-vehicle-800.webp 800w, assets/photos/tegex-patrol-vehicle-1600.webp 1600w" sizes="(max-width: 900px) 100vw, (max-width: 1200px) 50vw, 700px">
+                <img src="assets/photos/tegex-patrol-vehicle-1600.jpg" alt="A white TEGEX Government Solutions vehicle with a roof light bar, parked outside a government building." width="1600" height="900" fetchpriority="high" decoding="async">
               </picture>
             </div>
-            <div class="hero__slide" data-slide role="group" aria-roledescription="slide" aria-label="2 of 3" aria-hidden="true">
+            <div class="hero__slide" data-slide role="group" aria-roledescription="slide" aria-label="2 of 4" aria-hidden="true">
+              <picture>
+                <source type="image/webp" srcset="assets/stock/capitol-senate-steps-AdobeStock_230599906-800.webp 800w, assets/stock/capitol-senate-steps-AdobeStock_230599906-1600.webp 1600w" sizes="(max-width: 900px) 100vw, (max-width: 1200px) 50vw, 700px">
+                <img src="assets/stock/capitol-senate-steps-AdobeStock_230599906-1600.jpg" alt="The U.S. Capitol and its Senate steps under a blue sky." width="1600" height="1065" loading="eager" decoding="async">
+              </picture>
+            </div>
+            <div class="hero__slide" data-slide role="group" aria-roledescription="slide" aria-label="3 of 4" aria-hidden="true">
               <picture>
                 <source type="image/webp" srcset="assets/stock/monitoring-room-AdobeStock_717094315-800.webp 800w, assets/stock/monitoring-room-AdobeStock_717094315-1600.webp 1600w" sizes="(max-width: 900px) 100vw, (max-width: 1200px) 50vw, 700px">
                 <img src="assets/stock/monitoring-room-AdobeStock_717094315-1600.jpg" alt="A security control room with walls of camera monitors." width="1600" height="1067" loading="eager" decoding="async">
               </picture>
             </div>
-            <div class="hero__slide" data-slide role="group" aria-roledescription="slide" aria-label="3 of 3" aria-hidden="true">
+            <div class="hero__slide" data-slide role="group" aria-roledescription="slide" aria-label="4 of 4" aria-hidden="true">
               <picture>
                 <source type="image/webp" srcset="assets/stock/operations-center-operator-AdobeStock_306848066-800.webp 800w, assets/stock/operations-center-operator-AdobeStock_306848066-1600.webp 1600w" sizes="(max-width: 900px) 100vw, (max-width: 1200px) 50vw, 700px">
                 <img src="assets/stock/operations-center-operator-AdobeStock_306848066-1600.jpg" alt="An operator working at a console in an operations center." width="1600" height="1067" loading="eager" decoding="async">
@@ -187,15 +196,16 @@
             <div class="hero__shade" aria-hidden="true"></div>
 
             <div class="hero__caption">
-              <span data-slide-count>01 / 03</span>
-              <span data-slide-caption>U.S. Capitol · Washington, D.C.</span>
+              <span data-slide-count>01 / 04</span>
+              <span data-slide-caption>TEGEX Government Solutions · On post</span>
             </div>
 
             <div class="hero__controls">
               <div class="hero__dots" role="group" aria-label="Choose a slide">
-                <button class="hero__dot is-active" type="button" data-slide-to="0" aria-label="Show slide 1: U.S. Capitol" aria-current="true"></button>
-                <button class="hero__dot" type="button" data-slide-to="1" aria-label="Show slide 2: Security control room"></button>
-                <button class="hero__dot" type="button" data-slide-to="2" aria-label="Show slide 3: Operations center"></button>
+                <button class="hero__dot is-active" type="button" data-slide-to="0" aria-label="Show slide 1: TEGEX vehicle" aria-current="true"></button>
+                <button class="hero__dot" type="button" data-slide-to="1" aria-label="Show slide 2: U.S. Capitol"></button>
+                <button class="hero__dot" type="button" data-slide-to="2" aria-label="Show slide 3: Security control room"></button>
+                <button class="hero__dot" type="button" data-slide-to="3" aria-label="Show slide 4: Operations center"></button>
               </div>
               <button class="hero__pause" type="button" data-carousel-pause aria-label="Pause slideshow" aria-pressed="false">
                 <svg class="icon icon-pause" aria-hidden="true"><use href="#icon-pause"></use></svg>
@@ -341,7 +351,7 @@
          section is also behind TEGEX_CONFIG.showDraftFieldStandards so it can be
          removed from launch without deleting the markup. Confirm all four claims
          with Travis Grooms before setting the flag to true in production. -->
-    <section class="field" aria-labelledby="field-title" data-draft-section="field-standards">
+    <section class="field" aria-labelledby="field-title" data-draft-section="field-standards" data-fx="cyber">
       <div class="wrap">
         <div class="field__head">
           <div>
@@ -408,7 +418,7 @@
       </div>
     </section>
 
-    <section class="careers" id="careers" aria-labelledby="careers-title">
+    <section class="careers" id="careers" aria-labelledby="careers-title" data-fx="ballistics">
       <div class="wrap careers__grid">
         <div class="careers__copy">
           <p class="eyebrow eyebrow--on-dark">Careers</p>
@@ -420,9 +430,12 @@
           </a>
           <p class="careers__note">Prefer to talk? Call <a href="tel:+19413905146">941-390-5146</a>.</p>
         </div>
-        <figure class="careers__media">
-          <img src="assets/stock/operations-center-operator-AdobeStock_306848066-1600.webp" alt="An operator working at a console in an operations center." width="1600" height="1067" loading="eager" decoding="async">
-          <figcaption>Operations center</figcaption>
+        <figure class="careers__media careers__media--feature">
+          <picture>
+            <source type="image/webp" srcset="assets/photos/tegex-range-training-800.webp 800w, assets/photos/tegex-range-training-1600.webp 1600w" sizes="(max-width: 1023px) 100vw, 720px">
+            <img src="assets/photos/tegex-range-training-1600.jpg" alt="Security officers in TEGEX uniforms training at an outdoor firing range while an instructor takes notes." width="1600" height="893" loading="lazy" decoding="async">
+          </picture>
+          <figcaption>Range training</figcaption>
         </figure>
       </div>
     </section>
@@ -549,5 +562,9 @@
   </dialog>
 
   <script src="app.js" defer></script>
+  <!-- Animated section backgrounds. Each file is independent: delete a tag to remove that effect. -->
+  <script src="fx/fx-surveillance.js" defer></script>
+  <script src="fx/fx-cyber.js" defer></script>
+  <script src="fx/fx-ballistics.js" defer></script>
 </body>
 </html>

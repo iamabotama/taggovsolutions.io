@@ -2278,3 +2278,15 @@ html.theme-transition .mobile-cta__button {
   .hero__scroll-line::after { animation: none; }
   .mobile-cta { transition: none; }
 }
+
+/* ---------- Company photography ---------- */
+/* Vehicle slide: keep the door logo in frame when the slide is cropped. */
+.hero__slide--vehicle img { object-position: 60% 55%; }
+
+/* Careers feature photo: full color, wider crop, larger column. */
+.careers__grid:has(.careers__media--feature) { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
+.careers__media--feature picture { display: block; position: relative; z-index: 1; }
+.careers__media--feature img { aspect-ratio: 16 / 10; filter: none; object-position: 50% 40%; }
+@media (max-width: 900px) {
+  .careers__grid:has(.careers__media--feature) { grid-template-columns: 1fr; }
+}
