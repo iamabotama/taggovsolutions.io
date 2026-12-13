@@ -2290,3 +2290,23 @@ html.theme-transition .mobile-cta__button {
 @media (max-width: 900px) {
   .careers__grid:has(.careers__media--feature) { grid-template-columns: 1fr; }
 }
+
+/* ---------- December 13 update: three service lines ---------- */
+/* Three capability cards. They stack below 1000px, where three columns get cramped. */
+.cap-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cap-grid--three .cap-card { padding: clamp(24px, 2.4vw, 36px); }
+.cap-grid--three .cap-card h3 { font-size: clamp(1.6rem, 2.1vw, 2rem); }
+@media (max-width: 1000px) {
+  .cap-grid--three { grid-template-columns: 1fr; }
+  .cap-grid--three .cap-card { min-height: 0; }
+}
+
+/* Hero slides: keep the people in frame when a slide is cropped. */
+.hero__slide--admin img { object-position: 45% 35%; }
+.hero__slide--facility img { object-position: 40% 40%; }
+.hero__slide--surveillance img { object-position: 25% 50%; }
+
+/* Careers photo rotator: pictures share one cell and cross-fade. */
+.careers__stack { position: relative; z-index: 1; display: grid; }
+.careers__stack .careers__slide { grid-area: 1 / 1; opacity: 0; transition: opacity 0.9s ease; }
+.careers__stack .careers__slide.is-active { opacity: 1; }

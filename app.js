@@ -306,9 +306,10 @@
     var caption = slideshow.querySelector("[data-slide-caption]");
     var captions = [
       "TEGEX Government Solutions · On post",
-      "U.S. Capitol · Washington, D.C.",
-      "Security operations · Monitoring",
-      "Operations center · On shift"
+      "Administrative services · Program support",
+      "Facility services · Maintenance",
+      "Security services · Monitoring",
+      "U.S. Capitol · Washington, D.C."
     ];
     var slideIndex = 0;
     var timer = null;
@@ -429,6 +430,44 @@
     updatePauseButton();
     startCarousel();
   }
+
+  /* ------------------------------------------------------------------------
+     Photo rotator (careers)
+     Cross-fades the pictures inside any [data-rotator]. Captions come from
+     data-rotator-captions, separated by "|". Stops for reduced motion, on
+     hover, and when the tab is hidden.
+     ------------------------------------------------------------------------ */
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-rotator]"), function (rotator) {
+    var items = Array.prototype.slice.call(rotator.querySelectorAll("[data-rotator-slide]"));
+    var label = rotator.querySelector("[data-rotator-caption]");
+    var labels = (rotator.getAttribute("data-rotator-captions") || "").split("|");
+    var current = 0;
+    var rotatorTimer = null;
+    var over = false;
+    if (items.length < 2) return;
+
+    function show(index) {
+      current = (index + items.length) % items.length;
+      items.forEach(function (item, number) {
+        item.classList.toggle("is-active", number === current);
+      });
+      if (label && labels[current]) label.textContent = labels[current];
+    }
+
+    function run() {
+      if (rotatorTimer) { window.clearInterval(rotatorTimer); rotatorTimer = null; }
+      if (over || reduceMotion.matches || document.hidden) return;
+      rotatorTimer = window.setInterval(function () { show(current + 1); }, 6000);
+    }
+
+    rotator.addEventListener("mouseenter", function () { over = true; run(); });
+    rotator.addEventListener("mouseleave", function () { over = false; run(); });
+    document.addEventListener("visibilitychange", run);
+    if (typeof reduceMotion.addEventListener === "function") reduceMotion.addEventListener("change", run);
+    show(0);
+    run();
+  });
 
   /* ------------------------------------------------------------------------
      Subtle parallax
