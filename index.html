@@ -59,7 +59,9 @@
     })();
   </script>
 
-  <link rel="stylesheet" href="styles.css">
+  <!-- The ?v= value on styles.css, app.js and the fx files makes phones fetch the new
+       version instead of a cached one. Change it whenever one of those files changes. -->
+  <link rel="stylesheet" href="styles.css?v=20261213b">
 
   <script type="application/ld+json">
   {
@@ -596,10 +598,10 @@
     </div>
   </dialog>
 
-  <script src="app.js" defer></script>
+  <script src="app.js?v=20261213b" defer></script>
   <!-- Animated section backgrounds. Each file is independent: delete a tag to remove that effect. -->
-  <script src="fx/fx-blueprint.js" defer></script>
-  <script src="fx/fx-cyber.js" defer></script>
+  <script src="fx/fx-blueprint.js?v=20261213b" defer></script>
+  <script src="fx/fx-cyber.js?v=20261213b" defer></script>
   <!-- fx/fx-ballistics.js is kept in the repo but not loaded: add its tag back and
        put data-fx="ballistics" on a section to use it again. -->
 </body>

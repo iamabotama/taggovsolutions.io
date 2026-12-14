@@ -382,12 +382,16 @@
       });
     }
 
-    slideshow.addEventListener("mouseenter", function () {
+    // Pause on hover for a real mouse only. A tap on a touch screen also fires
+    // "mouseenter" with no matching "mouseleave", which froze the slideshow.
+    slideshow.addEventListener("pointerenter", function (event) {
+      if (event.pointerType !== "mouse") return;
       hovered = true;
       stopCarousel();
     });
 
-    slideshow.addEventListener("mouseleave", function () {
+    slideshow.addEventListener("pointerleave", function (event) {
+      if (event.pointerType !== "mouse") return;
       hovered = false;
       startCarousel();
     });
@@ -435,7 +439,7 @@
      Photo rotator (careers)
      Cross-fades the pictures inside any [data-rotator]. Captions come from
      data-rotator-captions, separated by "|". Stops for reduced motion, on
-     hover, and when the tab is hidden.
+     mouse hover, and when the tab is hidden.
      ------------------------------------------------------------------------ */
 
   Array.prototype.forEach.call(document.querySelectorAll("[data-rotator]"), function (rotator) {
@@ -461,8 +465,9 @@
       rotatorTimer = window.setInterval(function () { show(current + 1); }, 6000);
     }
 
-    rotator.addEventListener("mouseenter", function () { over = true; run(); });
-    rotator.addEventListener("mouseleave", function () { over = false; run(); });
+    // Mouse only: a tap on a touch screen must not pause the rotation.
+    rotator.addEventListener("pointerenter", function (event) { if (event.pointerType === "mouse") { over = true; run(); } });
+    rotator.addEventListener("pointerleave", function (event) { if (event.pointerType === "mouse") { over = false; run(); } });
     document.addEventListener("visibilitychange", run);
     if (typeof reduceMotion.addEventListener === "function") reduceMotion.addEventListener("change", run);
     show(0);
